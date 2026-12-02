@@ -7,3 +7,5 @@ ai-outbox/*
 *.local
 tsconfig.tsbuildinfo
 public/samples/
+# 세무사님 의견 기록 (고객 정보가 섞일 수 있어 올리지 않음)
+feedback/

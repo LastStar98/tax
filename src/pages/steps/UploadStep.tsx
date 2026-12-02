@@ -106,7 +106,9 @@ export default function UploadStep({ ws, client, onNext }: { ws: Workspace; clie
                   <td className="px-3 text-right">
                     <div className="flex justify-end gap-1">
                       <Button size="sm" variant={f.needsMapping ? 'primary' : 'secondary'} onClick={() => setMapping(f)}><Columns3 size={13} />열 맞추기</Button>
-                      <Button size="sm" variant="ghost" onClick={() => removeFile(ws.id, f.id)} title="삭제"><Trash2 size={13} /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => { if (confirm(`${f.name} 파일을 뺄까요?
+
+이 파일에서 나온 거래와 그 분류·확정이 같이 빠져요.`)) { removeFile(ws.id, f.id); toast(`${f.name}을(를) 뺐어요`) } }} title="이 파일 빼기"><Trash2 size={13} /></Button>
                     </div>
                   </td>
                 </tr>

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, BookOpen, Trash2, ArrowRight, Upload } from 'lucide-react'
+import { ChevronRight, ChevronLeft, BookOpen, Trash2, ArrowRight, Upload, CalendarDays } from 'lucide-react'
 import { useStore, wsKey } from '../store/store'
 import { wsStats } from '../engine/pipeline'
 import { ingestFile, remap } from '../engine/detect'
-import { periodLabel, recentPeriods } from '../engine/util'
+import { periodLabel, periodOf } from '../engine/util'
+import { STAGE, periodsOfYear, removeClientWithConfirm } from './clientShared'
 import { accountName } from '../domain/accounts'
 import { ENTITY_LABEL, INDUSTRY_LABEL, VAT_LABEL } from '../domain/questions'
 import type { EntityType, Industry, VatType } from '../domain/types'
@@ -19,7 +20,15 @@ export default function ClientPage() {
   const meta = s.historyMeta[clientId]
   const rules = s.rules.filter((r) => r.clientId === clientId)
   const [busy, setBusy] = useState(false)
-  const periods = recentPeriods(s.config.period, 6, new Date(new Date().setMonth(new Date().getMonth() - 1)))
+  // 월별 현황: 한 해를 통째로 보여 준다. 처음엔 마지막으로 작업한 해(없으면 올해).
+  const lastYear = useMemo(() => {
+    const ps = Object.values(s.workspaces).filter((w) => w.clientId === clientId && w.files.length).map((w) => w.period).sort()
+    return ps.length ? Number(ps.at(-1)!.slice(0, 4)) : new Date().getFullYear()
+  }, [s.workspaces, clientId])
+  const [year, setYear] = useState<number | null>(null)
+  const y = year ?? lastYear
+  const periods = periodsOfYear(y, s.config.period)
+  const nowPeriod = periodOf(new Date().toISOString().slice(0, 10), s.config.period)
   const learned = useMemo(() => Object.entries(hist ?? {}).filter(([k]) => k.startsWith('n:')).map(([k, v]) => {
     const e = Object.entries(v).sort((a, b) => b[1] - a[1])
     return { name: k.slice(2), top: e[0][0], n: e.reduce((x, [, c]) => x + c, 0), share: e[0][1] / e.reduce((x, [, c]) => x + c, 0) }
@@ -49,7 +58,7 @@ export default function ClientPage() {
         <div className="mt-1 flex items-center gap-3">
           <h1 className="text-[22px] font-bold tracking-[-0.02em]">{client.name}</h1>
           <span className="num text-[13px] text-ink-3">{client.bizNo}</span>
-          <Button variant="danger" size="sm" className="ml-auto" onClick={() => { if (confirm(`${client.name}와(과) 작업 내용을 이 브라우저에서 지울까요?`)) { s.removeClient(client.id); nav('/') } }}><Trash2 size={13} />고객사 삭제</Button>
+          <Button variant="danger" size="sm" className="ml-auto" onClick={() => { if (removeClientWithConfirm(client)) nav('/') }}><Trash2 size={13} />고객사 삭제</Button>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
           <select className={sel} value={client.industry} onChange={(e) => s.updateClient({ ...client, industry: e.target.value as Industry })}>{Object.entries(INDUSTRY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}{k !== 'general' && !s.config.industries.includes(k as Industry) ? ' (업종팩 꺼짐)' : ''}</option>)}</select>
@@ -59,19 +68,52 @@ export default function ClientPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        {periods.map((p) => {
-          const st = wsStats(s.workspaces[wsKey(client.id, p)])
-          return (
-            <Link key={p} to={`/w/${client.id}/${p}`} className="group rounded-[10px] border border-line bg-surface px-4 py-3 hover:border-ink-3">
-              <div className="flex items-center justify-between"><span className="text-[14px] font-semibold">{periodLabel(p)}</span><ArrowRight size={14} className="text-ink-3 group-hover:text-ink" /></div>
-              <div className="mt-1 text-[12px] text-ink-3">
-                {st.stage === 'empty' ? '자료 대기' : <><span className="num">거래 {st.total} · 자동 {Math.round(st.autoRate * 100)}%</span>{st.review > 0 && <Badge tone="amber" className="ml-2">검토 {st.review}</Badge>}{st.stage === 'done' && <Badge tone="green" className="ml-2">내보냄</Badge>}</>}
+      <Card title={<span className="flex items-center gap-2"><CalendarDays size={15} />월별 현황 <span className="font-normal text-ink-3">— 달을 누르면 그 달 처리 결과로 가요</span></span>}
+        action={
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setYear(y - 1)} title="작년"><ChevronLeft size={14} /></Button>
+            <span className="num w-[56px] text-center text-[13px] font-semibold">{y}년</span>
+            <Button size="sm" variant="ghost" onClick={() => setYear(y + 1)} title="내년"><ChevronRight size={14} /></Button>
+          </div>
+        }>
+        <div className={cx('grid gap-2.5 p-4', periods.length === 12 ? 'grid-cols-6' : periods.length === 4 ? 'grid-cols-4' : 'grid-cols-2')}>
+          {periods.map((p) => {
+            const ws = s.workspaces[wsKey(client.id, p)]
+            const st = wsStats(ws)
+            const m = STAGE[st.stage]
+            const future = p > nowPeriod
+            const label = periodLabel(p).replace(/^\d{4}년 /, '')
+            if (future) return (
+              <div key={p} className="rounded-[10px] border border-dashed border-line-soft px-3 py-2.5 text-ink-3">
+                <div className="text-[14px] font-semibold">{label}</div>
+                <div className="mt-1 text-[11px]">아직</div>
               </div>
-            </Link>
-          )
-        })}
-      </div>
+            )
+            return (
+              <Link key={p} to={`/w/${client.id}/${p}/review`}
+                className={cx('group rounded-[10px] border px-3 py-2.5 transition-colors hover:shadow-[0_1px_3px_rgba(0,0,0,.08)]',
+                  st.stage === 'empty' ? 'border-line bg-surface hover:border-ink-3' : 'border-line bg-surface hover:border-brand')}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[14px] font-bold">{label}</span>
+                  <ArrowRight size={13} className="text-ink-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                </div>
+                <span className={cx('mt-1.5 inline-flex items-center gap-1 rounded-full px-2 h-5 text-[11px] font-semibold', m.cls)}>
+                  <span className={cx('h-1.5 w-1.5 rounded-full', m.dot)} />{m.label}
+                </span>
+                {st.total > 0 ? (
+                  <>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line-soft"><div className={cx('h-full rounded-full', st.review ? 'bg-brand' : 'bg-ok')} style={{ width: `${Math.round(st.autoRate * 100)}%` }} /></div>
+                    <div className="mt-1 flex justify-between text-[11px] text-ink-2">
+                      <span className="num">{Math.round(st.autoRate * 100)}% · {st.total}건</span>
+                      {st.review > 0 && <span className="num font-semibold text-warn">남은 {st.review}</span>}
+                    </div>
+                  </>
+                ) : <div className="mt-2 text-[11px] text-ink-3">자료 넣으러 가기</div>}
+              </Link>
+            )
+          })}
+        </div>
+      </Card>
 
       <Card title={<span className="flex items-center gap-2"><BookOpen size={15} />과거 전표 학습 <span className="font-normal text-ink-3">— 이 고객의 “거래처 → 계정” 사전</span></span>}
         action={hist && <Button size="sm" variant="ghost" onClick={() => s.clearHistory(client.id)}><Trash2 size={13} />학습 지우기</Button>}>

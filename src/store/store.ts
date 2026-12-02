@@ -37,6 +37,7 @@ interface State {
   addClient: (c: Omit<Client, 'id' | 'createdAt'>) => Client
   updateClient: (c: Client) => void
   removeClient: (id: string) => void
+  clearWorkspace: (wsId: string) => void
   addRule: (r: Omit<Rule, 'id'>) => void
   updateRule: (r: Rule) => void
   removeRule: (id: string) => void
@@ -111,11 +112,26 @@ export const useStore = create<State>()(
           const need = [...new Set(s.clients.map((c) => c.industry))].filter((i) => i !== 'general' && !s.config.industries.includes(i))
           if (need.length) set({ config: { ...s.config, industries: [...s.config.industries, ...need] }, configSource: 'app' })
         },
-        removeClient: (id) => set((s) => ({
-          clients: s.clients.filter((c) => c.id !== id),
-          workspaces: Object.fromEntries(Object.entries(s.workspaces).filter(([, w]) => w.clientId !== id)),
-          rules: s.rules.filter((r) => r.clientId !== id),
-        })),
+        removeClient: (id) => set((s) => {
+          const gone = (wsId: string) => s.workspaces[wsId]?.clientId === id
+          const { [id]: _h, ...history } = s.history
+          const { [id]: _m, ...historyMeta } = s.historyMeta
+          return {
+            clients: s.clients.filter((c) => c.id !== id),
+            workspaces: Object.fromEntries(Object.entries(s.workspaces).filter(([, w]) => w.clientId !== id)),
+            rules: s.rules.filter((r) => r.clientId !== id),
+            history, historyMeta, // 이 고객의 과거 전표 학습도 같이 지운다
+            stats: Object.fromEntries(Object.entries(s.stats).filter(([k]) => !gone(k))),
+            aliasMaps: Object.fromEntries(Object.entries(s.aliasMaps).filter(([k]) => !gone(k))),
+          }
+        }),
+        clearWorkspace: (wsId) => set((s) => {
+          // 한 달 자료만 비운다. 고객사·과거 전표 학습·규칙은 남긴다.
+          const { [wsId]: _w, ...workspaces } = s.workspaces
+          const { [wsId]: _s, ...stats } = s.stats
+          const { [wsId]: _a, ...aliasMaps } = s.aliasMaps
+          return { workspaces, stats, aliasMaps }
+        }),
         addRule: (r) => { set((s) => ({ rules: [{ ...r, id: uid('r_') }, ...s.rules] })); get().rerun() },
         updateRule: (r) => { set((s) => ({ rules: s.rules.map((x) => (x.id === r.id ? r : x)) })); get().rerun() },
         removeRule: (id) => { set((s) => ({ rules: s.rules.filter((r) => r.id !== id) })); get().rerun() },

@@ -9,14 +9,7 @@ import type { Client, EntityType, Industry, VatType } from '../domain/types'
 import { Badge, Button, Card, Modal, Stat, cx, toast } from '../components/ui'
 import { loadDemo } from '../demo'
 import Intake from './Intake'
-
-const STAGE = {
-  empty: { label: '자료 대기', cls: 'bg-line-soft text-ink-3', dot: 'bg-line' },
-  mapping: { label: '열 맞추기', cls: 'bg-warn-soft text-warn', dot: 'bg-warn-dot' },
-  review: { label: '검토 중', cls: 'bg-warn-soft text-warn', dot: 'bg-warn-dot' },
-  ready: { label: '전표 준비', cls: 'bg-brand-soft text-brand', dot: 'bg-brand' },
-  done: { label: '내보냄', cls: 'bg-ok-soft text-ok', dot: 'bg-ok' },
-}
+import { STAGE, removeClientWithConfirm } from './clientShared'
 
 export function workPeriod(period: 'monthly' | 'quarterly' | 'semiannual') {
   // 기장은 보통 지난 기간을 한다
@@ -66,7 +59,7 @@ export default function Dashboard() {
     try {
       const { hanbit, period } = await loadDemo()
       toast('샘플 고객사 3곳과 11월 자료를 불러왔어요')
-      nav(`/w/${hanbit.id}/${period}/upload`)
+      nav(`/w/${hanbit.id}/${period}/review`)
     } catch (e) { toast(`불러오기 실패: ${(e as Error).message}`) } finally { setLoading(false) }
   }
 
@@ -111,7 +104,7 @@ export default function Dashboard() {
                 {periods.map((p) => <th key={p} className={cx('px-2 text-center font-medium', p === current && 'text-ink')}>{periodLabel(p).replace(/^\d{4}년 /, '')}</th>)}
                 <th className="px-3 font-medium">자동 처리율</th>
                 <th className="px-3 text-right font-medium">검토</th>
-                <th className="w-[120px]" />
+                <th className="w-[180px]" />
               </tr>
             </thead>
             <tbody>
@@ -122,7 +115,7 @@ export default function Dashboard() {
                 return (
                   <tr key={c.id} className="group border-b border-line-soft last:border-0 hover:bg-bg">
                     <td className="px-4 h-12">
-                      <Link to={`/c/${c.id}`} className="font-semibold hover:text-brand">{c.name}</Link>
+                      <Link to={`/c/${c.id}`} title="이 고객의 월별 현황" className="font-semibold hover:text-brand hover:underline">{c.name}</Link>
                       <div className="num text-[12px] text-ink-3">{c.bizNo}</div>
                     </td>
                     <td className="px-3">
@@ -137,7 +130,7 @@ export default function Dashboard() {
                       const m = STAGE[s.stage]
                       return (
                         <td key={p} className="px-2 text-center">
-                          <Link to={`/w/${c.id}/${p}`} className={cx('inline-flex items-center gap-1 rounded-full px-2 h-6 text-[11px] font-semibold', m.cls)}>
+                          <Link to={`/w/${c.id}/${p}/review`} className={cx('inline-flex items-center gap-1 rounded-full px-2 h-6 text-[11px] font-semibold', m.cls)}>
                             <span className={cx('h-1.5 w-1.5 rounded-full', m.dot)} />{m.label}{s.stage === 'review' && <span className="num">{s.review}</span>}
                           </Link>
                         </td>
@@ -152,7 +145,10 @@ export default function Dashboard() {
                     </td>
                     <td className="num px-3 text-right">{st.review ? <Badge tone="amber">{st.review}건</Badge> : <span className="text-ink-3">—</span>}</td>
                     <td className="px-3 text-right">
-                      <Link to={`/w/${c.id}/${last}`}><Button size="sm">작업 열기<ArrowRight size={13} /></Button></Link>
+                      <div className="flex justify-end gap-1.5">
+                        <Link to={`/w/${c.id}/${last}/review`}><Button size="sm">작업 열기<ArrowRight size={13} /></Button></Link>
+                        <Button size="sm" className="text-ink-2 hover:border-err hover:text-err" onClick={() => removeClientWithConfirm(c)}>삭제</Button>
+                      </div>
                     </td>
                   </tr>
                 )

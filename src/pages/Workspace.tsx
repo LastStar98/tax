@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Check, ChevronRight, Upload, Link2, ListChecks, FileSpreadsheet, ClipboardCheck } from 'lucide-react'
+import { Check, ChevronRight, Upload, Link2, ListChecks, FileSpreadsheet, ClipboardCheck, Trash2 } from 'lucide-react'
 import { useStore, wsKey } from '../store/store'
 import { wsStats } from '../engine/pipeline'
 import { periodLabel, recentPeriods } from '../engine/util'
 import { ENTITY_LABEL, INDUSTRY_LABEL, VAT_LABEL } from '../domain/questions'
-import { Badge, cx } from '../components/ui'
+import { Badge, cx, toast } from '../components/ui'
+import { useRunStore } from '../store/runStore'
 import UploadStep from './steps/UploadStep'
 import ReconcileStep from './steps/ReconcileStep'
 import ReviewStep from './steps/ReviewStep'
@@ -39,13 +40,29 @@ export default function Workspace() {
   }, [scope, ws, st.matched, st.review, st.total])
 
   if (!client) return <Navigate to="/" replace />
-  const current = (steps.find((s) => s.id === step)?.id ?? (ws?.files.length ? 'review' : 'upload')) as StepId
+  // 어디서 들어오든 처음엔 '처리 결과'. 자료가 없는 달이면 그 자리에 끌어다 놓는 상자가 보인다.
+  const current = (steps.find((s) => s.id === step)?.id ?? 'review') as StepId
+  const empty = !ws?.files.length
   const go = (id: StepId) => nav(`/w/${clientId}/${period}/${id}`)
+  const clearMonth = () => {
+    if (!ws) return
+    const label = periodLabel(period)
+    if (!confirm(`${client.name} ${label} 자료를 지울까요?
+
+올린 파일 ${ws.files.length}개와 거래 ${st.total}건의 분류·확정·전표가 지워져요.
+고객사, 과거 전표 학습, 규칙은 남아요. 되돌릴 수 없어요.`)) return
+    useStore.getState().clearWorkspace(ws.id)
+    useStore.getState().ensureWorkspace(client.id, period) // 빈 달로 다시 만들어 끌어다 놓기 상자가 보이게
+    const rs = useRunStore.getState()
+    if (rs.intake?.wsId === ws.id) rs.setIntake(null)
+    toast(`${label} 자료를 지웠어요`)
+    go('review')
+  }
   const periods = recentPeriods(cfg.period, 6, new Date(new Date().setMonth(new Date().getMonth() - 1)))
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="border-b border-line bg-surface px-8 pt-5">
+      <header className="border-b border-line bg-surface px-8 pb-4 pt-5">
         <div className="flex items-center gap-1 text-[12px] text-ink-3">
           <Link to="/" className="hover:text-ink">고객사</Link><ChevronRight size={12} />
           <Link to={`/c/${client.id}`} className="hover:text-ink">{client.name}</Link><ChevronRight size={12} />
@@ -53,7 +70,7 @@ export default function Workspace() {
         </div>
         <div className="mt-1.5 flex items-center gap-3">
           <h1 className="text-[20px] font-bold tracking-[-0.02em]">{client.name}</h1>
-          <select value={period} onChange={(e) => nav(`/w/${clientId}/${e.target.value}/${current}`)}
+          <select value={period} onChange={(e) => nav(`/w/${clientId}/${e.target.value}/review`)}
             className="h-8 rounded-[6px] border border-line bg-surface px-2 text-[13px] font-semibold outline-none">
             {[...new Set([period, ...periods])].map((p) => <option key={p} value={p}>{periodLabel(p)}</option>)}
           </select>
@@ -64,32 +81,49 @@ export default function Workspace() {
             {stats && (stats.cardPayments + stats.invoicePayments + stats.duplicates) > 0 && <span>대조 <b className="num text-ink">{stats.cardPayments + stats.invoicePayments + stats.duplicates}</b></span>}
           </div>
         </div>
-        <nav className="mt-4 flex gap-1">
-          {steps.map((s, i) => (
-            <button key={s.id} onClick={() => go(s.id)}
-              className={cx('relative flex items-center gap-2 px-3 pb-3 pt-1 text-[13px] font-semibold transition-colors',
-                current === s.id ? 'text-brand' : 'text-ink-2 hover:text-ink')}>
-              <span className={cx('grid h-5 w-5 place-items-center rounded-full text-[11px]',
-                s.done ? 'bg-ok text-white' : current === s.id ? 'bg-brand text-white' : 'bg-line-soft text-ink-3')}>
-                {s.done ? <Check size={12} strokeWidth={3} /> : i + 1}
-              </span>
-              {s.label}{s.badge && <span className="text-[12px] font-medium text-ink-3">{s.badge}</span>}
-              {current === s.id && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded bg-brand" />}
-            </button>
-          ))}
-        </nav>
       </header>
-      <div className="flex-1">
+      <div className="flex flex-1">
+        {/* 이 달 작업 단계: 눌러서 옮겨 다니는 메뉴. 가로 탭은 버튼처럼 안 보여서 왼쪽 세로 메뉴로 뺐다 */}
+        <aside className="w-[244px] shrink-0 border-r border-line bg-surface/60">
+          <nav className="sticky top-0 space-y-1.5 p-3">
+            <div className="px-1 pb-1 pt-1 text-[11px] font-semibold text-ink-3">{periodLabel(period)} 작업</div>
+            {steps.map((s, i) => {
+              const on = current === s.id
+              return (
+                <button key={s.id} onClick={() => go(s.id)}
+                  className={cx('group flex w-full items-center gap-2.5 rounded-[8px] border px-3 py-2.5 text-left text-[13px] font-semibold transition-colors',
+                    on ? 'border-brand bg-brand-soft text-brand shadow-[0_1px_2px_rgba(0,0,0,.06)]' : 'border-line bg-surface text-ink-2 shadow-[0_1px_2px_rgba(0,0,0,.04)] hover:border-ink-3 hover:text-ink')}>
+                  <span className={cx('grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px]',
+                    s.done ? 'bg-ok text-white' : on ? 'bg-brand text-white' : 'bg-line-soft text-ink-3')}>
+                    {s.done ? <Check size={12} strokeWidth={3} /> : i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 whitespace-nowrap leading-tight">{s.label}</span>
+                  {s.badge && <span className="shrink-0 text-[12px] font-medium text-ink-3">{s.badge}</span>}
+                  <ChevronRight size={14} className={cx('shrink-0', on ? 'text-brand' : 'text-ink-3 group-hover:text-ink')} />
+                </button>
+              )
+            })}
+            {!empty && (
+              <button onClick={clearMonth}
+                className="mt-4 flex w-full items-center gap-2 rounded-[8px] px-3 py-2 text-left text-[12px] font-medium text-ink-3 transition-colors hover:bg-err-soft hover:text-err">
+                <Trash2 size={14} />이 달 자료 지우기
+              </button>
+            )}
+          </nav>
+        </aside>
+        <div className="min-w-0 flex-1">
         {ws && (
           <>
             {current === 'upload' && <UploadStep ws={ws} client={client} onNext={() => go('review')} />}
             {current === 'reconcile' && <ReconcileStep ws={ws} onNext={() => go('review')} />}
-            {current === 'review' && <ResultSummary ws={ws} client={client} />}
-            {current === 'review' && <ReviewStep ws={ws} client={client} onNext={() => go(scope.includes('journal') ? 'journal' : 'review')} />}
+            {current === 'review' && empty && <UploadStep ws={ws} client={client} onNext={() => go('review')} />}
+            {current === 'review' && !empty && <ResultSummary ws={ws} client={client} />}
+            {current === 'review' && !empty && <ReviewStep ws={ws} client={client} onNext={() => go(scope.includes('journal') ? 'journal' : 'review')} />}
             {current === 'journal' && <JournalStep ws={ws} client={client} />}
             {current === 'closing' && <ClosingStep ws={ws} client={client} />}
           </>
         )}
+        </div>
       </div>
     </div>
   )
