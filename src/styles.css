@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+@theme {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --color-bg: #F7F8FA;
+  --color-surface: #FFFFFF;
+  --color-line: #E5E8EB;
+  --color-line-soft: #F0F2F4;
+  --color-ink: #191F28;
+  --color-ink-2: #4E5968;
+  --color-ink-3: #8B95A1;
+  --color-brand: #2563EB;
+  --color-brand-hover: #1D4ED8;
+  --color-brand-soft: #EFF5FF;
+  --color-ai: #7C5CFC;
+  --color-ai-soft: #F3F0FF;
+  --color-ok: #0F9F6E;
+  --color-ok-soft: #E7F7F0;
+  --color-warn: #D97706;
+  --color-warn-dot: #F59E0B;
+  --color-warn-soft: #FFF7E6;
+  --color-err: #E5484D;
+  --color-err-soft: #FDECEC;
+  --radius-ctl: 6px;
+  --radius-card: 10px;
+}
+
+html, body, #root { height: 100%; }
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+}
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; border-radius: 4px; }
+::selection { background: #DCE8FF; }
+.row-active { box-shadow: inset 3px 0 0 var(--color-brand); background: #F5F9FF; }
+@keyframes toast-in { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
+.toast-in { animation: toast-in .18s ease-out; }

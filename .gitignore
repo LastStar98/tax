@@ -1,0 +1,9 @@
+node_modules
+dist
+ai-inbox/*
+ai-outbox/*
+!ai-inbox/.gitkeep
+!ai-outbox/.gitkeep
+*.local
+tsconfig.tsbuildinfo
+public/samples/

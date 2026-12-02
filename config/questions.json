@@ -1,0 +1,484 @@
+{
+  "$comment": "초기 설정 마법사와 (나중에) 세무사님 Claude가 묻는 질문의 단일 원본. 질문을 고치면 마법사 화면도 같이 바뀐다. 답은 config/firm-config.json 의 path 위치에 저장된다.",
+  "version": 1,
+  "steps": [
+    {
+      "id": "collect",
+      "label": "① 수집",
+      "desc": "홈택스·은행·카드 자료를 받는 단계"
+    },
+    {
+      "id": "normalize",
+      "label": "② 정리",
+      "desc": "형식이 다른 파일을 하나의 거래 목록으로 통일"
+    },
+    {
+      "id": "reconcile",
+      "label": "③ 대조",
+      "desc": "카드대금·세금계산서 결제 등 중복을 맞추고 지움"
+    },
+    {
+      "id": "classify",
+      "label": "④ 분류",
+      "desc": "거래처 → 계정과목, 매입세액 공제 여부 판단"
+    },
+    {
+      "id": "journal",
+      "label": "⑤ 전표",
+      "desc": "회계 프로그램이 받는 서식으로 전표 생성"
+    },
+    {
+      "id": "review",
+      "label": "⑥ 검토",
+      "desc": "애매한 건만 사람이 확인"
+    },
+    {
+      "id": "closing",
+      "label": "⑦ 결산",
+      "desc": "결산분개·신고 보조"
+    }
+  ],
+  "questions": [
+    {
+      "id": "automationScope",
+      "step": "review",
+      "path": "automationScope",
+      "type": "multi",
+      "title": "어느 단계를 자동화할까요?",
+      "help": "켠 단계만 작업 화면에 나옵니다. 꺼진 단계는 사람이 기존 방식대로 합니다.",
+      "askWhy": "지금 시간이 가장 많이 드는 단계가 어디인지 확인하려는 질문. 보통 ③대조와 ④분류.",
+      "options": [
+        {
+          "value": "collect",
+          "label": "① 수집·② 정리",
+          "desc": "여러 파일을 한 번에 올려 거래 목록으로 통일"
+        },
+        {
+          "value": "reconcile",
+          "label": "③ 대조",
+          "desc": "카드대금 결제·세금계산서 결제 자동 매칭"
+        },
+        {
+          "value": "classify",
+          "label": "④ 분류",
+          "desc": "계정과목 자동 추천"
+        },
+        {
+          "value": "journal",
+          "label": "⑤ 전표 생성",
+          "desc": "차변·대변 자동 구성 + 엑셀 내보내기"
+        },
+        {
+          "value": "closing",
+          "label": "⑦ 결산 체크리스트",
+          "desc": "업종별 결산 누락 항목 점검"
+        }
+      ],
+      "default": [
+        "collect",
+        "reconcile",
+        "classify",
+        "journal"
+      ]
+    },
+    {
+      "id": "intake",
+      "step": "collect",
+      "path": "intake",
+      "type": "multi",
+      "title": "고객 자료는 어떤 형태로 받으시나요?",
+      "help": "고른 자료만 업로드 화면에 칸이 생깁니다. 모든 파일은 이 컴퓨터 브라우저 안에서만 읽습니다.",
+      "askWhy": "수집기(파서)를 어떤 것부터 만들지 정하는 질문.",
+      "options": [
+        {
+          "value": "hometax_invoice",
+          "label": "홈택스 전자(세금)계산서 엑셀",
+          "desc": "매출·매입 목록조회 다운로드",
+          "recommended": true
+        },
+        {
+          "value": "hometax_card",
+          "label": "홈택스 카드·현금영수증 엑셀",
+          "desc": "사업용카드 매입·현금영수증 매입",
+          "recommended": true
+        },
+        {
+          "value": "bank",
+          "label": "은행 거래내역 엑셀/CSV",
+          "desc": "인터넷뱅킹 다운로드",
+          "recommended": true
+        },
+        {
+          "value": "card_company",
+          "label": "카드사 이용내역 엑셀",
+          "desc": "카드사 홈페이지 다운로드"
+        },
+        {
+          "value": "client_excel",
+          "label": "고객 자체 엑셀",
+          "desc": "형식이 제각각 → 열 맞추기 화면 사용"
+        },
+        {
+          "value": "receipt_photo",
+          "label": "종이 영수증 사진",
+          "desc": "프로토타입에서는 '준비 중' (로컬 OCR 필요)"
+        }
+      ],
+      "default": [
+        "hometax_invoice",
+        "hometax_card",
+        "bank",
+        "card_company",
+        "client_excel"
+      ]
+    },
+    {
+      "id": "period",
+      "step": "collect",
+      "path": "period",
+      "type": "single",
+      "title": "기장 주기는요?",
+      "help": "작업 공간을 이 단위로 나눕니다.",
+      "askWhy": "월별 기장인지, 부가세 신고 주기(분기·반기)에 맞춰 몰아서 하는지.",
+      "options": [
+        {
+          "value": "monthly",
+          "label": "매월",
+          "desc": "",
+          "recommended": true
+        },
+        {
+          "value": "quarterly",
+          "label": "분기",
+          "desc": "부가세 예정·확정 신고 주기"
+        },
+        {
+          "value": "semiannual",
+          "label": "반기",
+          "desc": ""
+        }
+      ],
+      "default": "monthly"
+    },
+    {
+      "id": "cardSettlement",
+      "step": "reconcile",
+      "path": "style.cardSettlement",
+      "type": "single",
+      "title": "카드 사용분의 상대 계정은?",
+      "help": "카드로 산 비용의 대변을 무엇으로 잡을지, 나중에 통장에서 카드대금이 빠질 때 무엇을 지울지 정합니다.",
+      "askWhy": "카드대금 결제가 비용으로 이중 계상되는 것을 막는 처리 방식.",
+      "options": [
+        {
+          "value": "payable_by_card",
+          "label": "미지급금 (카드사별 거래처)",
+          "desc": "카드사를 거래처로 미지급금 관리",
+          "recommended": true
+        },
+        {
+          "value": "single_payable",
+          "label": "미지급금 (거래처 구분 없음)",
+          "desc": "카드사 구분 없이 하나로"
+        }
+      ],
+      "default": "payable_by_card"
+    },
+    {
+      "id": "industries",
+      "step": "classify",
+      "path": "industries",
+      "type": "multi",
+      "title": "주로 맡는 고객 업종을 모두 골라 주세요",
+      "help": "고른 업종의 '업종팩'(분류 규칙·추가 계정·체크리스트)이 켜집니다.",
+      "askWhy": "업종마다 분류 규칙이 다르다. 병의원은 면세, 음식점은 의제매입세액공제, 임대업은 간주임대료 등.",
+      "options": [
+        {
+          "value": "general",
+          "label": "일반 (도소매·서비스)",
+          "desc": "기본 규칙만",
+          "recommended": true
+        },
+        {
+          "value": "clinic",
+          "label": "병의원",
+          "desc": "면세 매출·공단 수입·의료장비"
+        },
+        {
+          "value": "restaurant",
+          "label": "음식점",
+          "desc": "식재료 의제매입·배달앱 정산"
+        },
+        {
+          "value": "franchise_store",
+          "label": "프랜차이즈 가맹점",
+          "desc": "본사 물류·로열티"
+        },
+        {
+          "value": "franchise_hq",
+          "label": "프랜차이즈 본부",
+          "desc": "가맹금·물류 매출"
+        },
+        {
+          "value": "rental",
+          "label": "부동산 임대",
+          "desc": "임대료·관리비·간주임대료"
+        },
+        {
+          "value": "manufacturing",
+          "label": "제조",
+          "desc": "원재료·외주가공·제조원가"
+        }
+      ],
+      "default": [
+        "general"
+      ]
+    },
+    {
+      "id": "entityTypes",
+      "step": "classify",
+      "path": "entityTypes",
+      "type": "multi",
+      "title": "고객의 사업자 형태는요?",
+      "help": "같은 지출도 개인은 '인출금', 법인은 '가지급금'처럼 다르게 처리됩니다.",
+      "askWhy": "개인/법인 비율에 따라 기본 계정 세트와 대표자 개인지출 처리 방식이 달라진다.",
+      "options": [
+        {
+          "value": "individual_double",
+          "label": "개인 · 복식부기",
+          "desc": "복식부기의무자",
+          "recommended": true
+        },
+        {
+          "value": "individual_simple",
+          "label": "개인 · 간편장부",
+          "desc": "간편장부대상자"
+        },
+        {
+          "value": "corporation",
+          "label": "법인",
+          "desc": "주식회사·유한회사 등"
+        }
+      ],
+      "default": [
+        "individual_double",
+        "corporation"
+      ]
+    },
+    {
+      "id": "history",
+      "step": "classify",
+      "path": "history",
+      "type": "single",
+      "title": "과거 전표를 엑셀로 내보낼 수 있나요?",
+      "help": "과거 전표가 곧 사무소의 기장 스타일입니다. 올리면 '거래처 → 계정' 사전을 자동으로 만들어 분류 정확도가 크게 오릅니다.",
+      "askWhy": "AI보다 과거 전표 학습이 정확하고 싸다. 세무사랑/더존 일반전표·매입매출전표를 엑셀로 내보낼 수 있는지 확인.",
+      "options": [
+        {
+          "value": "upload",
+          "label": "네, 올릴 수 있어요",
+          "desc": "고객별로 과거 전표 엑셀을 올려 학습",
+          "recommended": true
+        },
+        {
+          "value": "later",
+          "label": "나중에",
+          "desc": "일단 기본 규칙으로 시작"
+        },
+        {
+          "value": "none",
+          "label": "아니요",
+          "desc": "기본 규칙 + 검토하며 쌓이는 규칙만 사용"
+        }
+      ],
+      "default": "upload"
+    },
+    {
+      "id": "aiMode",
+      "step": "classify",
+      "path": "aiMode",
+      "type": "single",
+      "title": "규칙으로 못 정한 거래는 어떻게 처리할까요?",
+      "help": "고객 거래 자료는 외부 API로 보내지 않습니다. 아래 방식 중 어디까지 허용할지 고르세요.",
+      "askWhy": "세무사는 비밀유지 의무가 있다. 외부 API 금지가 원칙. Claude 구독(Claude Code)도 Anthropic 서버에서 처리된다는 점은 세무사님께 알리고 고르게 한다. 샘플 시험에서 '거래처명 전부 가림'은 카드 결제의 유일한 근거(가맹점명)까지 가려 12건 중 9건이 확신도 0.6 미만이었다. '사람·번호만 가림'이 정확도와 보호의 절충안.",
+      "options": [
+        {
+          "value": "rules_only",
+          "label": "규칙만 · 완전 로컬",
+          "desc": "AI 없음. 못 정한 건 모두 사람이 검토",
+          "recommended": true
+        },
+        {
+          "value": "claude_masked",
+          "label": "Claude 구독 · 사람·번호만 가림",
+          "desc": "가게·회사 이름은 보내고, 개인 이름·통장 거래 상대·계좌/사업자번호는 가려서 Claude Code로 분류"
+        },
+        {
+          "value": "claude_pseudonymized",
+          "label": "Claude 구독 · 거래처명 전부 가림",
+          "desc": "모든 거래처명을 거래처-001처럼 가림. 가장 안전하지만 카드 결제는 근거가 없어 AI가 거의 못 맞힘"
+        },
+        {
+          "value": "claude_subscription",
+          "label": "Claude 구독 · 원본",
+          "desc": "묶음 파일을 그대로 Claude Code로 분류"
+        },
+        {
+          "value": "local_llm",
+          "label": "로컬 LLM (Ollama)",
+          "desc": "이 컴퓨터에서 도는 모델 사용 · 실험적"
+        }
+      ],
+      "default": "rules_only"
+    },
+    {
+      "id": "accountGranularity",
+      "step": "classify",
+      "path": "style.accountGranularity",
+      "type": "single",
+      "title": "계정과목을 얼마나 잘게 나누시나요?",
+      "help": "예: 소모품비 하나로 묶을지, 사무용품비·소모품비로 나눌지.",
+      "askWhy": "사무소마다 가장 많이 다른 부분. 과거 전표가 있으면 거기서 자동으로 맞춰진다.",
+      "options": [
+        {
+          "value": "standard",
+          "label": "표준",
+          "desc": "세무사랑 기본 계정 그대로",
+          "recommended": true
+        },
+        {
+          "value": "detailed",
+          "label": "세분",
+          "desc": "사무소 자체 세부 계정 추가 사용"
+        },
+        {
+          "value": "simple",
+          "label": "간략",
+          "desc": "자주 쓰는 계정 15개 안팎으로"
+        }
+      ],
+      "default": "standard"
+    },
+    {
+      "id": "mealDefault",
+      "step": "classify",
+      "path": "style.mealDefault",
+      "type": "single",
+      "title": "식당 결제는 기본으로 어떻게 처리하나요?",
+      "help": "가장 판단이 갈리는 거래입니다. 시간대·금액으로 보조 판단합니다.",
+      "askWhy": "직원 식대(복리후생비)와 거래처 접대(기업업무추진비, 매입세액 불공제) 구분 관행.",
+      "options": [
+        {
+          "value": "ask",
+          "label": "매번 검토로 보내기",
+          "desc": "자동 분류하지 않고 검토 대기열로",
+          "recommended": true
+        },
+        {
+          "value": "welfare",
+          "label": "복리후생비",
+          "desc": "평일 점심·소액은 직원 식대로"
+        },
+        {
+          "value": "entertainment",
+          "label": "기업업무추진비",
+          "desc": "식당은 접대로 보고 불공제"
+        }
+      ],
+      "default": "ask"
+    },
+    {
+      "id": "capitalizeThreshold",
+      "step": "classify",
+      "path": "style.capitalizeThreshold",
+      "type": "single",
+      "title": "얼마 이상이면 비품(자산)으로 잡나요?",
+      "help": "이 금액 이상의 물품 구입은 소모품비 대신 비품으로 추천합니다.",
+      "askWhy": "소모품비/비품 구분 기준 금액 관행.",
+      "options": [
+        {
+          "value": 1000000,
+          "label": "100만 원 이상",
+          "desc": "",
+          "recommended": true
+        },
+        {
+          "value": 500000,
+          "label": "50만 원 이상",
+          "desc": ""
+        },
+        {
+          "value": 3000000,
+          "label": "300만 원 이상",
+          "desc": ""
+        },
+        {
+          "value": 0,
+          "label": "자산화하지 않음",
+          "desc": "모두 비용 처리 후 결산 때 판단"
+        }
+      ],
+      "default": 1000000
+    },
+    {
+      "id": "reviewThreshold",
+      "step": "review",
+      "path": "style.reviewThreshold",
+      "type": "single",
+      "title": "확신도가 얼마 미만이면 사람이 검토할까요?",
+      "help": "높을수록 검토할 거래가 많아지지만 실수는 줄어듭니다.",
+      "askWhy": "자동 확정 범위를 정하는 핵심 손잡이.",
+      "options": [
+        {
+          "value": 0.95,
+          "label": "95% · 꼼꼼하게",
+          "desc": "처음 쓸 때 추천",
+          "recommended": true
+        },
+        {
+          "value": 0.85,
+          "label": "85% · 보통",
+          "desc": ""
+        },
+        {
+          "value": 0.7,
+          "label": "70% · 빠르게",
+          "desc": "과거 전표 학습이 충분할 때"
+        }
+      ],
+      "default": 0.95
+    },
+    {
+      "id": "program",
+      "step": "journal",
+      "path": "program",
+      "type": "single",
+      "title": "어떤 회계 프로그램에 전표를 넣으시나요?",
+      "help": "최종 전표 파일을 이 프로그램이 읽을 수 있는 엑셀 서식으로 만듭니다.",
+      "askWhy": "출력 서식(열 순서·코드 체계)이 프로그램마다 다르다. 세무사회 발표로 세무사의 약 72%가 세무사랑Pro를 쓴다.",
+      "options": [
+        {
+          "value": "semusarang",
+          "label": "세무사랑 Pro",
+          "desc": "한국세무사회 프로그램 · 엑셀 전표 일괄 올리기 지원",
+          "recommended": true
+        },
+        {
+          "value": "smarta",
+          "label": "더존 Smart A",
+          "desc": "더존 설치형 프로그램"
+        },
+        {
+          "value": "wehago",
+          "label": "더존 WEHAGO T",
+          "desc": "더존 클라우드형"
+        },
+        {
+          "value": "generic",
+          "label": "범용 엑셀",
+          "desc": "날짜·계정·차변·대변만 있는 표준 엑셀"
+        }
+      ],
+      "default": "semusarang"
+    }
+  ]
+}

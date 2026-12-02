@@ -1,0 +1,22 @@
+{
+  "$comment": "사무소 설정. 마법사(/setup) 또는 세무사님 Claude가 이 파일을 채운다. unknowns 에 있는 항목은 '모름'으로 답해 기본값이 들어간 것 = 나중에 확인 필요.",
+  "version": 1,
+  "configuredBy": "default",
+  "unknowns": ["program","automationScope","industries","entityTypes","intake","history","aiMode","accountGranularity","mealDefault","capitalizeThreshold","cardSettlement","reviewThreshold","period"],
+  "program": "semusarang",
+  "automationScope": ["collect","reconcile","classify","journal"],
+  "industries": ["general"],
+  "entityTypes": ["individual_double","corporation"],
+  "intake": ["hometax_invoice","hometax_card","bank","card_company","client_excel"],
+  "history": "upload",
+  "aiMode": "rules_only",
+  "localLlm": { "endpoint": "http://localhost:11434", "model": "qwen2.5:7b-instruct" },
+  "style": {
+    "accountGranularity": "standard",
+    "mealDefault": "ask",
+    "capitalizeThreshold": 1000000,
+    "cardSettlement": "payable_by_card",
+    "reviewThreshold": 0.95
+  },
+  "period": "monthly"
+}
